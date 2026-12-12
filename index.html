@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SeaBrick Marine 3D Explorer · Floating Bunkhouse &amp; Platforms</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 28,9 28,23 16,30 4,23 4,9' fill='%23003B66' stroke='%2352B09F' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23E3B14F'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport" class="viewport">
+    <canvas id="sceneCanvas" tabindex="0" aria-label="Interactive 3D SeaBrick Marine Structures"></canvas>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-hex"></div>
+        <h2>SeaBrick Marine 3D Explorer</h2>
+        <p id="loadingStatus">Assembling MILP-interlocked SeaBrick structures…</p>
+      </div>
+    </div>
+
+    <!-- Top Floating Bar: Brand + 4-Structure Switcher + 3-Layer Switcher + Utility Toggles -->
+    <header class="top-bar">
+      <div class="brand-chip">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="none" stroke="currentColor" stroke-width="2.4" />
+          <polygon points="16,8 23,12 23,20 16,24 9,20 9,12" fill="currentColor" opacity="0.28" />
+          <circle cx="16" cy="16" r="2.6" fill="currentColor" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-title">SeaBrick <b id="brandStructTitle">Houseboat</b></span>
+          <span class="brand-sub" id="modelMetaBadge">7,179 Bricks · Single-Lattice · Zero Staples</span>
+        </div>
+      </div>
+
+      <!-- 4-Structure Switcher Pill Bar -->
+      <nav class="structure-switcher" id="structureSwitcher" role="tablist" aria-label="SeaBrick Floating Structures">
+        <button type="button" class="struct-pill active" data-structure="bunkhouse" role="tab" aria-selected="true">Houseboat</button>
+        <button type="button" class="struct-pill" data-structure="platform_warren" role="tab" aria-selected="false">Warren Dock</button>
+        <button type="button" class="struct-pill" data-structure="platform_hex" role="tab" aria-selected="false">Hex Island</button>
+        <button type="button" class="struct-pill" data-structure="platform_catamaran" role="tab" aria-selected="false">Catamaran</button>
+      </nav>
+
+      <!-- 3-Layer Visibility Pill Switcher -->
+      <nav class="layer-switcher" role="tablist" aria-label="Architectural Visibility Layers">
+        <button type="button" class="layer-pill" data-layer="1" role="tab" aria-selected="false"
+                title="Pure interlocking SeaBrick masonry structure &amp; concrete ballast pad">
+          <span class="pill-num">1</span>
+          <span>Bricks</span>
+        </button>
+        <button type="button" class="layer-pill" data-layer="2" role="tab" aria-selected="false"
+                title="Add working timber decks, hatches, guardrails, partitions &amp; structural fittings">
+          <span class="pill-num">2</span>
+          <span>+Deck/Int</span>
+        </button>
+        <button type="button" class="layer-pill active" data-layer="3" role="tab" aria-selected="true"
+                title="Complete outfit with roof/canopy, furnishings, cranes/equipment &amp; lights">
+          <span class="pill-num">3</span>
+          <span>All</span>
+        </button>
+      </nav>
+
+      <!-- Quick Scene Toggles -->
+      <div class="quick-toggles">
+        <button type="button" class="chip-btn" id="btnTensionQuick" aria-pressed="false" title="Toggle Staggered Segmented Tension Rods &amp; Yokes (T)">
+          <span class="chip-dot amber"></span>Tension
+        </button>
+        <button type="button" class="chip-btn active-gel" id="btnGelQuick" aria-pressed="true" title="Toggle Hot Oleo Gel Waterproof Crack-Fill Network (G)">
+          <span class="chip-dot gel"></span>Oleo Gel
+        </button>
+        <button type="button" class="chip-btn active" id="btnRoofQuick" aria-pressed="true" title="Show/Hide Roof / Canopy (R)">
+          Roof
+        </button>
+        <button type="button" class="chip-btn active" id="btnWaterQuick" aria-pressed="true" title="Show/Hide Coastal Fjord Water">
+          Water
+        </button>
+        <button type="button" class="chip-btn" id="btnCompareToggle" aria-expanded="false" title="Compare all 4 SeaBrick structures head-to-head (C)">
+          Compare
+        </button>
+        <button type="button" class="chip-btn accent" id="btnPaletteToggle" aria-expanded="false" title="Open 33-Brick Palette, 3D Preview &amp; BOM (P)">
+          Palette
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Collapsible Architectural Control Dock -->
+    <aside class="control-dock" id="controlDock">
+      <button type="button" class="dock-collapse-btn" id="btnDockToggle" title="Collapse / Expand Controls" aria-label="Toggle Controls">
+        <span id="dockToggleIcon">‹</span>
+      </button>
+
+      <div class="dock-scroll">
+        <!-- Camera & Exploration Mode -->
+        <section class="ctrl-section">
+          <div class="sec-head">
+            <h3>Explore &amp; Camera</h3>
+            <span class="sec-tag" id="cameraModeTag">Orbit</span>
+          </div>
+          <div class="seg-3" id="cameraModeGroup">
+            <button type="button" class="seg-btn active" data-cam-mode="orbit">Orbit</button>
+            <button type="button" class="seg-btn" data-cam-mode="drone">Free Drone</button>
+            <button type="button" class="seg-btn" data-cam-mode="tour">Drone Tour</button>
+          </div>
+
+          <!-- Orbit View Presets -->
+          <div id="orbitControls" class="sub-block">
+            <div class="preset-grid" id="viewPresetsGrid"></div>
+          </div>
+
+          <!-- Free Drone Controls -->
+          <div id="droneControls" class="sub-block" hidden>
+            <div class="drone-keys">
+              <span><kbd>WASD</kbd> Fly</span>
+              <span><kbd>Q</kbd>/<kbd>E</kbd> Up/Dn</span>
+              <span><kbd>Shift</kbd> Turbo</span>
+              <span>Drag / Lock Look</span>
+            </div>
+            <div class="drone-bar">
+              <div class="drone-speed-col">
+                <label class="slider-row">
+                  <span>Speed</span>
+                  <output id="droneSpeedOut">5.5 m/s</output>
+                </label>
+                <input type="range" id="droneSpeedSlider" min="1" max="16" step="0.5" value="5.5" />
+              </div>
+              <button type="button" class="action-btn subtle drone-lock-btn" id="btnPointerLock" title="Lock Mouse Look (Esc exits)">Lock Mouse</button>
+            </div>
+          </div>
+
+          <!-- Cinematic Tour Controls -->
+          <div id="tourControls" class="sub-block" hidden>
+            <div class="btn-row">
+              <button type="button" class="action-btn primary" id="btnTourPlayPause">▶ Start Tour</button>
+              <button type="button" class="action-btn subtle" id="btnTourRestart">↺ Restart</button>
+            </div>
+            <label class="slider-row">
+              <span>Tour Progress</span>
+              <output id="tourProgressOut">0%</output>
+            </label>
+            <input type="range" id="tourScrubber" min="0" max="1000" value="0" />
+            <label class="check-row">
+              <input type="checkbox" id="chkTourAutoStyle" checked />
+              <span>Auto-reveal X-ray &amp; layers along tour</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Brick Transparency & Architectural Cutaway -->
+        <section class="ctrl-section">
+          <div class="sec-head">
+            <h3>Brick Opacity &amp; Cutaway</h3>
+            <output id="opacityOut" class="sec-val">100%</output>
+          </div>
+          <input type="range" id="opacitySlider" min="0" max="100" step="1" value="100" />
+          <div class="preset-row-4" id="opacityPresets">
+            <button type="button" class="mini-pill active" data-opacity="100">Solid</button>
+            <button type="button" class="mini-pill" data-opacity="35">Glass 35%</button>
+            <button type="button" class="mini-pill" data-opacity="15">X-Ray 15%</button>
+            <button type="button" class="mini-pill" data-wireframe="true">Wireframe</button>
+          </div>
+
+          <label class="slider-row mt-sm">
+            <span>Elevation Slice</span>
+            <output id="sliceOut">Full Height</output>
+          </label>
+          <input type="range" id="sliceSlider" min="0" max="28" step="1" value="28" />
+          <div class="zone-slice-bar" id="zoneSliceBar" role="group" aria-label="Quick Zone Cutaway Presets"></div>
+        </section>
+
+        <!-- Structure Coloring & Tension Hardware -->
+        <section class="ctrl-section">
+          <div class="sec-head">
+            <h3>Brick Coloring</h3>
+          </div>
+          <div class="seg-2x2" id="colorModeGroup">
+            <button type="button" class="seg-btn active" data-color-mode="architectural">Architectural</button>
+            <button type="button" class="seg-btn" data-color-mode="zone">By Zone</button>
+            <button type="button" class="seg-btn" data-color-mode="type">By Brick Type</button>
+            <button type="button" class="seg-btn" data-color-mode="course">Zipper Phase</button>
+          </div>
+          <div class="color-mode-desc" id="colorModeDesc">Architectural: Cohesive marine hull &amp; sandstone</div>
+          <div class="color-legend" id="colorLegend"></div>
+
+          <label class="toggle-card mt-sm" for="chkTension">
+            <div>
+              <strong>Tension Rods &amp; Yokes</strong>
+              <small id="tensionMetaLabel">Vertical rods + flush yokes</small>
+            </div>
+            <input type="checkbox" id="chkTension" class="switch-input" />
+          </label>
+        </section>
+
+        <!-- Buoyancy, Ballast Water & 2-Bulkhead Puncture Simulator -->
+        <section class="ctrl-section" id="buoyancySection">
+          <div class="sec-head">
+            <h3>Buoyancy &amp; Ballast</h3>
+            <span class="safe-badge" id="hydroStatusBadge">2-PUNCTURE SAFE</span>
+          </div>
+
+          <label class="slider-row">
+            <span id="ballastSliderLabel">Hull Ballast Water</span>
+            <output id="ballastOut">35% · 45.0 t</output>
+          </label>
+          <input type="range" id="ballastSlider" min="0" max="100" step="1" value="35" />
+
+          <div class="puncture-label">2-Bulkhead Puncture Test</div>
+          <div class="puncture-bar" id="punctureModeGroup" role="group" aria-label="2-Bulkhead Puncture Scenarios"></div>
+
+          <div class="hydro-strip" id="hydroTelemetry">
+            <div class="hydro-cell"><span>Draft</span><strong id="hydroDraft">3.5 m</strong></div>
+            <div class="hydro-cell"><span>Freeboard</span><strong id="hydroFB">+3.0 m</strong></div>
+            <div class="hydro-cell"><span>Reserve</span><strong id="hydroRes">+500 t</strong></div>
+            <div class="hydro-cell"><span>Heel/Trim</span><strong id="hydroHeel">0.0°</strong></div>
+          </div>
+        </section>
+
+        <!-- Atmosphere & Lighting -->
+        <section class="ctrl-section">
+          <div class="sec-head">
+            <h3>Fjord Atmosphere</h3>
+          </div>
+          <div class="seg-3" id="lightingModeGroup">
+            <button type="button" class="seg-btn active" data-light-mode="golden">Golden Hr</button>
+            <button type="button" class="seg-btn" data-light-mode="daylight">Daylight</button>
+            <button type="button" class="seg-btn" data-light-mode="studio">Studio</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Right Slide-Over Drawer: Interactive 33-Brick Palette & BOM -->
+    <aside class="palette-drawer" id="paletteDrawer" aria-hidden="true">
+      <div class="pal-header">
+        <div>
+          <h2>Brick Palette &amp; BOM</h2>
+          <p id="paletteSummary" class="pal-summary">Loading brick catalog…</p>
+        </div>
+        <button type="button" class="icon-close" id="btnPaletteClose" aria-label="Close Brick Palette">✕</button>
+      </div>
+
+      <div class="pal-preview-wrap">
+        <canvas id="palettePreviewCanvas" aria-label="3D rotating preview of selected SeaBrick"></canvas>
+        <span class="pal-preview-hint">Drag to inspect 3D brick</span>
+      </div>
+
+      <div id="paletteDetail" class="pal-detail"></div>
+
+      <div id="paletteTabs" class="pal-tabs"></div>
+
+      <div id="paletteList" class="pal-list"></div>
+    </aside>
+
+    <!-- Head-to-Head 4-Structure Comparison Modal -->
+    <div id="compareModal" class="compare-modal" hidden role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
+      <div class="compare-backdrop" id="compareBackdrop"></div>
+      <div class="compare-card">
+        <div class="compare-head">
+          <div>
+            <h2 id="compareModalTitle">SeaBrick V5 Single-Lattice Structures — Head-to-Head Comparison</h2>
+            <p>Single fixed L0 lattice · 0 staples across all 4 structures · double_10J vertical zipper-lock · exact 3-face gel waterproof barrier · 100% flat cavities · 2-puncture safe (P = 0.60 m).</p>
+          </div>
+          <button type="button" class="icon-close" id="btnCompareClose" aria-label="Close Comparison">✕</button>
+        </div>
+        <div class="compare-table-wrap">
+          <table class="compare-table" id="compareTable">
+            <thead>
+              <tr>
+                <th>Structure</th>
+                <th>Pieces</th>
+                <th>Double-10J</th>
+                <th>Brick Mass</th>
+                <th>Staples</th>
+                <th>Gel Seal</th>
+                <th>Void / Ballast</th>
+                <th>Deck / Living</th>
+                <th>2-Puncture Safety</th>
+                <th>SeaBrick Advantage</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="compareTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Drone Telemetry HUD (only visible in Free Drone Mode) -->
+    <div id="droneHud" class="drone-hud" hidden>
+      <div class="hud-metric"><span>ALT vs WL</span><strong id="hudAlt">+2.5 m</strong></div>
+      <div class="hud-metric"><span>HEADING</span><strong id="hudHdg">000°</strong></div>
+      <div class="hud-metric"><span>SPEED</span><strong id="hudSpd">0.0 m/s</strong></div>
+      <div class="hud-badge" id="hudEnvTag">ABOVE WATER</div>
+    </div>
+
+    <!-- Floating Cinematic Tour Caption Banner -->
+    <div id="tourCaption" class="tour-caption" hidden>
+      <div class="tour-cap-step" id="tourCapStep">Waypoint 1 / 12</div>
+      <div class="tour-cap-title" id="tourCapTitle">Approaching SeaBrick Structure</div>
+      <div class="tour-cap-sub" id="tourCapSub"></div>
+    </div>
+
+    <!-- Floating Waterproofing & Hot Oleo Gel Bar (bottom-right above assembly bar) -->
+    <div id="waterproofBar" class="waterproof-bar">
+      <div id="seepagePill" class="seepage-pill" hidden>
+        <span class="seep-dot-blue" title="Electric-blue tube = exact 3 gel-filled inter-brick faces"></span>
+        <span id="seepagePillText">3-Face Gel Seal · Exact 3 Faces</span>
+        <span class="seep-dot-red" title="Crimson node = flat inner cavity waterproof barrier"></span>
+        <button type="button" id="btnSeepageToggle" class="seep-toggle-btn" title="Hide or Show 3-Face Gel Seal Overlay">Hide</button>
+      </div>
+      <button type="button" id="btnPourGelDemo" class="pour-gel-btn" title="Watch hot molten oleo gel cascade down &amp; waterproof the visible course's cracks (3.5 s)">
+        <span class="pour-flame" aria-hidden="true">🔥</span>
+        <span id="pourGelLabel">Pour Gel</span>
+      </button>
+    </div>
+
+    <!-- Live Brick Hover Inspector Tooltip -->
+    <div id="hoverTooltip" class="hover-tooltip" hidden></div>
+
+    <!-- Brick Pick / Toast Notification Pill -->
+    <div id="pickToast" class="pick-toast" hidden>
+      <span id="pickToastText"></span>
+      <button type="button" id="pickToastInspect" class="toast-link">Inspect in Palette →</button>
+      <button type="button" id="pickToastClose" class="toast-x" aria-label="Dismiss">✕</button>
+    </div>
+
+    <!-- Bottom Assembly Playback Transport Bar -->
+    <footer class="assembly-bar" id="assemblyBar">
+      <div class="asm-controls">
+        <button type="button" class="asm-play-btn" id="btnAsmPlay" title="Play / Pause Brick-by-Brick Assembly (Space)">
+          <span id="asmPlayIcon">▶</span>
+          <span id="asmPlayLabel">Play</span>
+        </button>
+        <button type="button" class="asm-icon-btn" id="btnAsmRestart" title="Restart Assembly from Ballast Pad">↺</button>
+        <div class="asm-step-group" title="Step One Course Backward / Forward">
+          <button type="button" class="asm-icon-btn" id="btnAsmPrevCourse">− Course</button>
+          <button type="button" class="asm-icon-btn" id="btnAsmNextCourse">+ Course</button>
+        </div>
+        <div class="asm-speed-group" id="asmSpeedGroup" title="Assembly Playback Speed">
+          <button type="button" class="spd-btn active" data-speed="1">1×</button>
+          <button type="button" class="spd-btn" data-speed="3">3×</button>
+          <button type="button" class="spd-btn" data-speed="8">8×</button>
+          <button type="button" class="spd-btn" data-speed="20">20×</button>
+        </div>
+      </div>
+
+      <div class="asm-timeline">
+        <div class="asm-readout">
+          <span class="asm-course-badge" id="asmCourseReadout">Course 28 / 28</span>
+          <span class="asm-stage-badge" id="asmStageBadge" hidden>Placing Bricks</span>
+          <span class="asm-zone" id="asmZoneReadout">Complete Structure</span>
+          <span class="asm-brick" id="asmBrickReadout">All courses locked</span>
+          <span class="asm-count" id="asmCountReadout">0 / 0 Bricks</span>
+          <span class="asm-interior-hint" id="asmInteriorHint" hidden>Layers 2–3 reveal at 100%</span>
+        </div>
+        <input type="range" id="asmScrubber" class="asm-scrubber" min="0" max="1000" value="1000" aria-label="Assembly timeline progress" />
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
